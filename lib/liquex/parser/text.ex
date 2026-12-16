@@ -11,6 +11,9 @@ defmodule Liquex.Parser.Text do
 
       size ->
         {text, rest} = :erlang.split_binary(input, size)
+        # A cached node can outlive the input, including discarded comments
+        # or a much larger binary that the template was sliced from.
+        text = if :binary.referenced_byte_size(text) > size, do: :binary.copy(text), else: text
         line = advance_line(text, line, offset)
         {:ok, [{:text, text} | acc], rest, context, line, offset + size}
     end

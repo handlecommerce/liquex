@@ -22,6 +22,18 @@ defmodule Liquex.Parser.TextTest do
             ]} = Liquex.parse(text <> "{{ title }}{")
   end
 
+  test "cached text does not retain a discarded comment or the template's parent binary" do
+    text = String.duplicate("x", 96)
+    template = text <> "{% comment %}" <> String.duplicate("y", 8192) <> "{% endcomment %}"
+    slice = binary_part(template, 0, byte_size(text))
+
+    for input <- [template, slice] do
+      assert [{:text, fragment} | _] = Liquex.parse!(input)
+      assert fragment == text
+      assert :binary.referenced_byte_size(fragment) == byte_size(text)
+    end
+  end
+
   test "trim markers leave non-Liquid whitespace and preserve source positions" do
     prefix = "å{\n\u00A0"
     spaces = String.duplicate(" \t\r\n", 256)
