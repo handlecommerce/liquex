@@ -15,30 +15,19 @@ defmodule Liquex.Expression do
   end
 
   def eval({type, _} = argument, context) when type in [:field, :literal] do
-    {value, context} = Argument.eval([argument], context)
+    {value, context} = Argument.eval(argument, context)
     {do_eval(value), context}
   end
 
-  def eval(expressions, context) when is_list(expressions) do
-    expressions
-    |> Enum.chunk_every(2)
-    |> Enum.reverse()
-    |> Enum.reduce({nil, context, :init}, fn
-      [exp, :and], {acc, ctx, :ready} ->
-        {v, ctx} = eval(exp, ctx)
-        {v and acc, ctx, :ready}
+  def eval([], context), do: {nil, context}
+  def eval([expression], context), do: eval(expression, context)
 
-      [exp, :or], {acc, ctx, :ready} ->
-        {v, ctx} = eval(exp, ctx)
-        {v or acc, ctx, :ready}
-
-      [exp], {nil, ctx, :init} ->
-        {v, ctx} = eval(exp, ctx)
-        {v, ctx, :ready}
-    end)
-    |> case do
-      {value, ctx, _} -> {value, ctx}
-    end
+  # Liquid evaluates the entire chain from right to left, including lazy
+  # variables and any context changes they trigger. Do not short-circuit.
+  def eval([left, op | right], context) when op in [:and, :or] and right != [] do
+    {r, context} = eval(right, context)
+    {l, context} = eval(left, context)
+    {if(op == :and, do: l and r, else: l or r), context}
   end
 
   defp do_eval({left, :<=, nil}) when is_number(left), do: false

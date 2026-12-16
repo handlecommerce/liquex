@@ -196,6 +196,8 @@ defmodule Liquex.Render do
   end
 
   @spec apply_filters(any, [Liquex.Filter.filter_t()], Context.t()) :: {any, Context.t()}
+  def apply_filters(value, [], %Context{} = context), do: {value, context}
+
   def apply_filters(value, filters, %Context{} = context),
     do: Enum.reduce(filters, {value, context}, &apply_filter/2)
 

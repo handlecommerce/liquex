@@ -146,8 +146,6 @@ defmodule Liquex.Tag.TablerowTag do
   end
 
   defp do_parse_tablerow(combinator \\ empty()) do
-    collection = choice([Literal.range(), Argument.argument()])
-
     cols =
       ignore(string("cols:"))
       |> ignore(Literal.non_breaking_whitespace())
@@ -183,7 +181,7 @@ defmodule Liquex.Tag.TablerowTag do
     |> ignore(Literal.non_breaking_whitespace(empty(), 1))
     |> ignore(string("in"))
     |> ignore(Literal.non_breaking_whitespace(empty(), 1))
-    |> tag(collection, :collection)
+    |> tag(Argument.argument(), :collection)
     |> ignore(Literal.non_breaking_whitespace())
     |> tag(parameters, :parameters)
     |> ignore(Literal.non_breaking_whitespace())

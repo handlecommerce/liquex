@@ -8,6 +8,17 @@ defmodule Liquex.Parser.Tag do
   alias Liquex.Parser.Argument
   alias Liquex.Parser.Literal
 
+  # Every tag alternative starts here. Recognize the common single-space
+  # opener without building a list of characters for each failed alternative.
+  defcombinator(
+    :open_tag,
+    string("{%")
+    |> choice([
+      string(" ") |> lookahead_not(ascii_char([?\s, ?\n, ?\r, ?\t])),
+      optional(string("-")) |> Literal.whitespace()
+    ])
+  )
+
   @doc """
   Parse open tags
 
@@ -18,11 +29,14 @@ defmodule Liquex.Parser.Tag do
   """
   @spec open_tag(NimbleParsec.t()) :: NimbleParsec.t()
   def open_tag(combinator \\ empty()) do
-    combinator
-    |> string("{%")
-    |> optional(string("-"))
-    |> Literal.whitespace()
+    parsec(combinator, {__MODULE__, :open_tag})
   end
+
+  defcombinator(
+    :close_tag,
+    Literal.whitespace()
+    |> choice([string("-%}") |> Literal.whitespace(), string("%}")])
+  )
 
   @doc """
   Parse close tags
@@ -34,10 +48,17 @@ defmodule Liquex.Parser.Tag do
   """
   @spec close_tag(NimbleParsec.t()) :: NimbleParsec.t()
   def close_tag(combinator \\ empty()) do
-    combinator
-    |> Literal.whitespace()
-    |> choice([close_tag_remove_whitespace(), string("%}")])
+    parsec(combinator, {__MODULE__, :close_tag})
   end
+
+  defcombinator(
+    :end_liquid_line,
+    ascii_string([?\s, ?\t], min: 0)
+    |> choice([
+      ascii_string([?\r, ?\n], 1) |> Literal.whitespace(),
+      lookahead(choice([string("-%}"), string("%}")]))
+    ])
+  )
 
   @doc """
   Read to end of a line within a liquid tag. Reads to end of line ("\\r" and/or
@@ -45,14 +66,7 @@ defmodule Liquex.Parser.Tag do
   """
   @spec end_liquid_line(NimbleParsec.t()) :: NimbleParsec.t()
   def end_liquid_line(combinator \\ empty()) do
-    combinator
-    |> utf8_string([?\s, ?\t], min: 0)
-    |> choice([
-      empty()
-      |> utf8_string([?\r, ?\n], 1)
-      |> Literal.whitespace(),
-      lookahead(choice([string("-%}"), string("%}")]))
-    ])
+    parsec(combinator, {__MODULE__, :end_liquid_line})
   end
 
   @doc """
@@ -92,7 +106,7 @@ defmodule Liquex.Parser.Tag do
     |> ignore(open_tag())
     |> ignore(string(tag_name))
     |> ignore(Literal.whitespace(empty(), 1))
-    |> tag(boolean_expression(), :expression)
+    |> tag(parsec({__MODULE__, :boolean_expression}), :expression)
     |> ignore(close_tag())
   end
 
@@ -100,39 +114,35 @@ defmodule Liquex.Parser.Tag do
     combinator
     |> ignore(string(tag_name))
     |> ignore(Literal.whitespace(empty(), 1))
-    |> tag(boolean_expression(), :expression)
+    |> tag(parsec({__MODULE__, :boolean_expression}), :expression)
     |> ignore(end_liquid_line())
   end
 
-  # Close tag that also removes the whitespace after it
-  defp close_tag_remove_whitespace do
-    string("-%}")
-    |> Literal.whitespace()
-  end
+  operator =
+    choice([
+      replace(string("=="), :==),
+      replace(string("!="), :!=),
+      replace(string("<>"), :!=),
+      replace(string(">="), :>=),
+      replace(string("<="), :<=),
+      replace(string(">"), :>),
+      replace(string("<"), :<),
+      replace(string("contains"), :contains)
+    ])
 
-  defp boolean_expression(combinator \\ empty()) do
-    operator =
-      choice([
-        replace(string("=="), :==),
-        replace(string("!="), :!=),
-        replace(string("<>"), :!=),
-        replace(string(">="), :>=),
-        replace(string("<="), :<=),
-        replace(string(">"), :>),
-        replace(string("<"), :<),
-        replace(string("contains"), :contains)
-      ])
+  boolean_operation =
+    tag(Argument.argument(), :left)
+    |> ignore(Literal.whitespace())
+    |> unwrap_and_tag(operator, :op)
+    |> ignore(Literal.whitespace())
+    |> tag(Argument.argument(), :right)
+    |> wrap()
 
-    boolean_operation =
-      tag(Argument.argument(), :left)
-      |> ignore(Literal.whitespace())
-      |> unwrap_and_tag(operator, :op)
-      |> ignore(Literal.whitespace())
-      |> tag(Argument.argument(), :right)
-      |> wrap()
+  operand = choice([boolean_operation, Argument.argument()])
 
-    combinator
-    |> choice([boolean_operation, Literal.literal(), Argument.argument()])
+  defcombinator(
+    :boolean_expression,
+    operand
     |> repeat(
       ignore(Literal.whitespace(empty(), 1))
       |> choice([
@@ -140,7 +150,7 @@ defmodule Liquex.Parser.Tag do
         replace(string("or"), :or)
       ])
       |> ignore(Literal.whitespace(empty(), 1))
-      |> choice([boolean_operation, Literal.literal(), Argument.argument()])
+      |> concat(operand)
     )
-  end
+  )
 end

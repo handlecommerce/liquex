@@ -18,7 +18,7 @@ defmodule Liquex.Parser.Literal do
   @spec whitespace(NimbleParsec.t(), non_neg_integer()) :: NimbleParsec.t()
   def whitespace(combinator \\ empty(), min \\ 0) do
     combinator
-    |> utf8_string([?\s, ?\n, ?\r, ?\t], min: min)
+    |> ascii_string([?\s, ?\n, ?\r, ?\t], min: min)
   end
 
   @doc """
@@ -32,7 +32,7 @@ defmodule Liquex.Parser.Literal do
   @spec non_breaking_whitespace(NimbleParsec.t(), non_neg_integer()) :: NimbleParsec.t()
   def non_breaking_whitespace(combinator \\ empty(), min \\ 0) do
     combinator
-    |> utf8_string([?\s, ?\t], min: min)
+    |> ascii_string([?\s, ?\t], min: min)
   end
 
   @doc """
@@ -94,10 +94,15 @@ defmodule Liquex.Parser.Literal do
 
   @doc """
   Parses everything outside of the Liquid tags. We call this text but it's any
-  unstructed data not specifically parsed by Liquex.
+  unstructured data not specifically parsed by Liquex.
   """
   @spec text(NimbleParsec.t()) :: NimbleParsec.t()
-  def text(combinator \\ empty()) do
+  def text(combinator \\ empty())
+  def text([]), do: parsec({Liquex.Parser.Text, :text})
+
+  # In the piped form, the caller's combinator is part of every repetition
+  # and may consume input or emit tokens of its own.
+  def text(combinator) do
     opening_tag =
       choice([
         whitespace(empty(), 1) |> string("{{-"),

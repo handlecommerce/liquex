@@ -183,8 +183,6 @@ defmodule Liquex.Tag.ForTag do
   end
 
   defp do_for_in(combinator \\ empty()) do
-    collection = choice([Literal.range(), Argument.argument()])
-
     combinator
     |> string("for")
     |> Literal.whitespace(1)
@@ -193,7 +191,7 @@ defmodule Liquex.Tag.ForTag do
     |> ignore(Literal.whitespace(empty(), 1))
     |> ignore(string("in"))
     |> ignore(Literal.whitespace(empty(), 1))
-    |> tag(collection, :collection)
+    |> tag(Argument.argument(), :collection)
     |> ignore(Literal.non_breaking_whitespace())
     |> tag(for_parameters(), :parameters)
   end

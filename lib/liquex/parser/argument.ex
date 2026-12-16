@@ -18,5 +18,7 @@ defmodule Liquex.Parser.Argument.Helper do
   alias Liquex.Parser.Field
   alias Liquex.Parser.Literal
 
-  defcombinator(:argument, choice([Literal.literal(), Literal.range(), Field.field()]))
+  defcombinator(:literal, Literal.literal())
+  defcombinator(:field, Field.field())
+  defcombinator(:argument, choice([parsec(:literal), Literal.range(), parsec(:field)]))
 end

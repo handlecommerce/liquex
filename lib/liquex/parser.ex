@@ -16,6 +16,9 @@ defmodule Liquex.Parser do
       tags =
         custom_tags ++
           [
+            # Output is the only built-in starting with {{. Try it before
+            # the {% alternatives, keeping custom tags first.
+            Liquex.Tag.ObjectTag,
             Liquex.Tag.AssignTag,
             Liquex.Tag.BreakTag,
             Liquex.Tag.CaptureTag,
@@ -29,7 +32,6 @@ defmodule Liquex.Parser do
             Liquex.Tag.IncrementTag,
             Liquex.Tag.InlineCommentTag,
             Liquex.Tag.LiquidTag,
-            Liquex.Tag.ObjectTag,
             Liquex.Tag.RawTag,
             Liquex.Tag.RenderTag,
             Liquex.Tag.TablerowTag,

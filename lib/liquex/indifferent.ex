@@ -83,6 +83,8 @@ defmodule Liquex.Indifferent do
       iex> Liquex.Indifferent.fetch(%{:a => "Hello", "a" => "Goodbye"}, "a")
       {:ok, "Goodbye"}
   """
+  def fetch(data, _key) when map_size(data) == 0, do: :error
+
   def fetch(data, key) do
     case access(data, key) do
       {:ok, _} = result ->
