@@ -37,6 +37,22 @@ defmodule Liquex.DropCacheTest do
     def cacheable?(_drop), do: false
   end
 
+  defmodule SelectiveDrop do
+    @behaviour Liquex.Drop
+    defstruct [:cache, :value]
+
+    @impl true
+    def cacheable?(drop), do: drop.cache
+
+    @impl true
+    def fetch(drop, "value", _context) do
+      send(self(), {:read, drop.value})
+      {:ok, drop.value}
+    end
+
+    def fetch(_, _, _), do: :error
+  end
+
   defmodule CategoryDrop do
     @moduledoc false
     @behaviour Liquex.Drop
@@ -120,6 +136,22 @@ defmodule Liquex.DropCacheTest do
       {_output, _} = Liquex.render!(ast, ctx)
 
       assert Agent.get(counter, & &1) == 3
+    end
+
+    test "instances of one Drop module can have different cache policies" do
+      context =
+        Context.new(%{
+          a: %SelectiveDrop{cache: true, value: "A"},
+          b: %SelectiveDrop{cache: false, value: "B"}
+        })
+
+      ast = Liquex.parse!("{{ a.value }}{{ b.value }}{{ a.value }}{{ b.value }}")
+      {output, _} = Liquex.Render.render!([], ast, context)
+      assert IO.iodata_to_binary(output) == "ABAB"
+      assert_received {:read, "A"}
+      refute_received {:read, "A"}
+      assert_received {:read, "B"}
+      assert_received {:read, "B"}
     end
 
     test "consecutive renders do not share cache", %{counter: counter} do

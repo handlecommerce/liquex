@@ -21,8 +21,8 @@ defmodule Liquex.Tag.ObjectTag do
   alias Liquex.Context
 
   alias Liquex.Parser.Argument
-  alias Liquex.Parser.Field
   alias Liquex.Parser.Literal
+  alias Liquex.Parser.Object
 
   alias Liquex.Render
 
@@ -42,70 +42,11 @@ defmodule Liquex.Tag.ObjectTag do
     |> tag(repeat(filter()), :filters)
   end
 
-  defp arguments do
-    choice([
-      Argument.argument()
-      |> lookahead_not(string(":"))
-      |> repeat(
-        ignore(Literal.whitespace())
-        |> ignore(string(","))
-        |> ignore(Literal.whitespace())
-        |> concat(Argument.argument())
-        |> lookahead_not(string(":"))
-      )
-      |> optional(
-        ignore(Literal.whitespace())
-        |> ignore(string(","))
-        |> ignore(Literal.whitespace())
-        |> keyword_fields()
-      ),
-      keyword_fields()
-    ])
-  end
-
-  defp keyword_fields(combinator \\ empty()) do
-    combinator
-    |> keyword_field()
-    |> repeat(
-      ignore(Literal.whitespace())
-      |> ignore(string(","))
-      |> ignore(Literal.whitespace())
-      |> keyword_field()
-    )
-  end
-
-  defp keyword_field(combinator) do
-    combinator
-    |> concat(Field.identifier())
-    |> ignore(string(":"))
-    |> ignore(Literal.whitespace())
-    |> concat(Argument.argument())
-    |> tag(:keyword)
-  end
-
-  def filter do
-    ignore(Literal.whitespace())
-    |> ignore(utf8_char([?|]))
-    |> ignore(Literal.whitespace())
-    |> concat(Field.identifier())
-    |> tag(
-      optional(
-        ignore(string(":"))
-        |> ignore(Literal.whitespace())
-        |> concat(arguments())
-      ),
-      :arguments
-    )
-    |> tag(:filter)
-  end
-
-  def close_object_remove_whitespace do
-    string("-}}")
-    |> Literal.whitespace()
-  end
+  defdelegate filter(), to: Object
+  defdelegate close_object_remove_whitespace(), to: Object
 
   def render([argument, filters: filters], %Context{} = context) do
-    {value, context} = Liquex.Argument.eval(List.wrap(argument), context)
+    {value, context} = Liquex.Argument.eval(argument, context)
     {result, context} = Render.apply_filters(value, filters, context)
 
     {Render.to_output_string(result), context}

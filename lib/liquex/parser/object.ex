@@ -20,25 +20,7 @@ defmodule Liquex.Parser.Object do
   """
   @spec arguments(NimbleParsec.t()) :: NimbleParsec.t()
   def arguments(combinator \\ empty()) do
-    combinator
-    |> choice([
-      Argument.argument()
-      |> lookahead_not(string(":"))
-      |> repeat(
-        ignore(Literal.whitespace())
-        |> ignore(string(","))
-        |> ignore(Literal.whitespace())
-        |> concat(Argument.argument())
-        |> lookahead_not(string(":"))
-      )
-      |> optional(
-        ignore(Literal.whitespace())
-        |> ignore(string(","))
-        |> ignore(Literal.whitespace())
-        |> keyword_fields()
-      ),
-      keyword_fields()
-    ])
+    parsec(combinator, {Liquex.Parser.Object.Helper, :arguments})
   end
 
   @spec keyword_fields(NimbleParsec.t()) :: NimbleParsec.t()
@@ -134,4 +116,35 @@ defmodule Liquex.Parser.Object do
     |> string("-}}")
     |> Literal.whitespace()
   end
+end
+
+defmodule Liquex.Parser.Object.Helper do
+  @moduledoc false
+  import NimbleParsec
+
+  alias Liquex.Parser.Argument
+  alias Liquex.Parser.Literal
+  alias Liquex.Parser.Object
+
+  defcombinator(
+    :arguments,
+    choice([
+      Argument.argument()
+      |> lookahead_not(string(":"))
+      |> repeat(
+        ignore(Literal.whitespace())
+        |> ignore(string(","))
+        |> ignore(Literal.whitespace())
+        |> concat(Argument.argument())
+        |> lookahead_not(string(":"))
+      )
+      |> optional(
+        ignore(Literal.whitespace())
+        |> ignore(string(","))
+        |> ignore(Literal.whitespace())
+        |> Object.keyword_fields()
+      ),
+      Object.keyword_fields()
+    ])
+  )
 end

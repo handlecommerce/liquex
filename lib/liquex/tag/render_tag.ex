@@ -57,6 +57,7 @@ defmodule Liquex.Tag.RenderTag do
   alias Liquex.Argument
   alias Liquex.FileSystem
 
+  alias Liquex.Parser.Argument.Helper
   alias Liquex.Parser.Field
   alias Liquex.Parser.Literal
   alias Liquex.Parser.Object
@@ -83,7 +84,7 @@ defmodule Liquex.Tag.RenderTag do
     |> string("render")
     |> Literal.whitespace(1)
     |> ignore()
-    |> Literal.literal()
+    |> parsec({Helper, :literal})
     |> unwrap_and_tag(:template)
     |> optional(choice([keyword_list(), with_clause(), for_loop()]))
   end
@@ -101,7 +102,7 @@ defmodule Liquex.Tag.RenderTag do
     |> string("with")
     |> Literal.whitespace(1)
     |> ignore()
-    |> Field.field()
+    |> parsec({Helper, :field})
     |> optional(alias())
     |> tag(:with)
   end
@@ -111,7 +112,7 @@ defmodule Liquex.Tag.RenderTag do
     |> string("for")
     |> Literal.whitespace(1)
     |> ignore()
-    |> unwrap_and_tag(Field.field(), :collection)
+    |> unwrap_and_tag(parsec({Helper, :field}), :collection)
     |> optional(alias())
     |> tag(:for)
   end

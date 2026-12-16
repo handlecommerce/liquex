@@ -113,6 +113,8 @@ defmodule Liquex.Filter do
   #     value, size, {"crop", direction}, {"filter", filter}
   # becomes
   #     value, size, [{"crop", direction}, {"filter", filter}]
+  defp merge_keywords([]), do: []
+
   defp merge_keywords(arguments) do
     {keywords, rest} =
       arguments

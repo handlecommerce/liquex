@@ -8,6 +8,14 @@ defmodule Liquex.Parser.Field do
   alias Liquex.Parser.Argument
   alias Liquex.Parser.Literal
 
+  defcombinator(
+    :identifier,
+    ascii_char([?a..?z, ?A..?Z, ?_])
+    |> repeat(ascii_char([?a..?z, ?A..?Z, ?0..?9, ?_, ?-]))
+    |> optional(ascii_char([??]))
+    |> reduce({List, :to_string, []})
+  )
+
   @doc """
   Parses an identifier
 
@@ -22,13 +30,11 @@ defmodule Liquex.Parser.Field do
       * "variable_1"
   """
   @spec identifier(NimbleParsec.t()) :: NimbleParsec.t()
-  def identifier(combinator \\ empty()) do
-    combinator
-    |> utf8_string([?a..?z, ?A..?Z, ?_], 1)
-    |> concat(utf8_string([?a..?z, ?A..?Z, ?0..?9, ?_, ?-], min: 0))
-    |> concat(optional(string("?")))
-    |> reduce({Enum, :join, []})
-  end
+  def identifier(combinator \\ empty())
+  def identifier([]), do: parsec({__MODULE__, :identifier})
+
+  # An extension may include a prefix in the identifier's reduction.
+  def identifier(combinator), do: combinator |> concat(identifier()) |> reduce({Enum, :join, []})
 
   @doc """
   Parses a field
@@ -44,7 +50,7 @@ defmodule Liquex.Parser.Field do
   def field(combinator \\ empty()) do
     key_access =
       ignore(string("."))
-      |> identifier()
+      |> concat(identifier())
       |> unwrap_and_tag(:key)
 
     accessor =

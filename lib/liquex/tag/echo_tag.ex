@@ -51,7 +51,7 @@ defmodule Liquex.Tag.EchoTag do
 
   @impl true
   def render([argument, filters: filters], %Context{} = context) do
-    {value, context} = Liquex.Argument.eval(List.wrap(argument), context)
+    {value, context} = Liquex.Argument.eval(argument, context)
     {result, context} = Render.apply_filters(value, filters, context)
 
     {Render.to_output_string(result), context}

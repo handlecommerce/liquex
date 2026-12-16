@@ -67,6 +67,25 @@ defmodule Liquex.ExpressionTest do
              )
     end
 
+    test "evaluates every operand once, from right to left" do
+      context =
+        Context.new(%{
+          "a" => fn -> send(self(), :a) end,
+          "b" => fn -> send(self(), :b) end,
+          "c" => fn -> send(self(), :c) end
+        })
+
+      ast = Liquex.parse!("{% if a or b and c %}shown{% endif %}")
+      {output, _} = Liquex.render!(ast, context)
+
+      assert IO.iodata_to_binary(output) == "shown"
+      assert_received first
+      assert_received second
+      assert_received third
+      assert [first, second, third] == [:c, :b, :a]
+      refute_received _
+    end
+
     test "eval boolean logic with fields" do
       assert eval_value(
                [

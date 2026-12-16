@@ -22,6 +22,9 @@ defmodule Liquex.Resolver do
   alias Liquex.Drop
 
   @spec fetch(map | struct, any, Context.t()) :: {{:ok, term} | :error, Context.t()}
+  # Context.fetch/2 already tries both key types at each level of the stack.
+  def fetch(%Context{} = ctx, key, context), do: {Context.fetch(ctx, key), context}
+
   def fetch(data, key, context) do
     case attempt(data, key, context) do
       {{:ok, _value}, _context} = result ->
@@ -51,17 +54,25 @@ defmodule Liquex.Resolver do
     end
   end
 
-  defp attempt(%Context{} = ctx, key, context),
-    do: {Context.fetch(ctx, key), context}
-
   defp attempt(%Range{} = r, key, context),
     do: {Liquex.Drop.Range.fetch(r, key, context), context}
 
-  defp attempt(data, key, context) when is_struct(data) do
-    if Drop.drop?(data) do
-      cached_drop_fetch(data, key, context)
-    else
-      {Map.fetch(data, key), context}
+  defp attempt(%module{} = data, key, %Context{private: private} = context) do
+    # Reading behaviour attributes for every field is expensive. Remember
+    # confirmed modules in the per-render cache under atom keys. Values still
+    # use {drop, key} and honour the cacheable? callback on every read.
+    cache = Map.get(private, :drop_cache, %{})
+
+    cond do
+      is_map_key(cache, module) ->
+        cached_drop_fetch(data, key, context)
+
+      Drop.drop?(data) ->
+        private = Map.put(private, :drop_cache, Map.put(cache, module, true))
+        cached_drop_fetch(data, key, %{context | private: private})
+
+      true ->
+        {Map.fetch(data, key), context}
     end
   end
 
